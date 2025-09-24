@@ -1,0 +1,200 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>Dungeon Tileset Playground</title>
+  <style>
+    :root{--cell-size:44px;--cols:16;--rows:12}
+    body{font-family:Inter,system-ui,Segoe UI,Roboto,Arial;color:#eae7df;background:#111113;display:flex;gap:20px;align-items:flex-start;padding:28px}
+    .panel{background:linear-gradient(180deg,#141316,#1b1b1e);border-radius:12px;padding:16px;box-shadow:0 6px 18px rgba(0,0,0,.6);width:360px}
+    h1{font-size:18px;margin:0 0 8px;color:#ffdca3}
+    p.small{font-size:13px;color:#bfc1c6;margin:0 0 12px}
+
+    /* Palette */
+    .palette{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+    .tile-btn{height:72px;border-radius:8px;border:2px solid transparent;cursor:pointer;display:flex;align-items:center;justify-content:center;font-weight:600;color:#111}
+    .tile-btn.selected{outline:3px solid #ffdca3}
+
+    /* Tile visuals using gradients and patterns */
+    .tile-floor{background:linear-gradient(180deg,#cdbb9a,#dcd2b7);}
+    .tile-wall{background:linear-gradient(180deg,#6b6b6b,#3b3b3b);box-shadow:inset 0 0 0 2px rgba(0,0,0,.15) }
+    .tile-water{background:linear-gradient(180deg,#6fc3ff,#0066cc);}
+    .tile-lava{background:linear-gradient(180deg,#ffb84d,#ff4d4d);}
+    .tile-door{background:linear-gradient(180deg,#8b5a2b,#5a3316);}
+    .tile-treasure{background:radial-gradient(circle at 35% 30%, #fff1a8 0%, #f2c100 30%, #b08400 60%);}
+
+    /* Map */
+    .map-wrap{background:linear-gradient(180deg,#0e0e10,#131316);padding:12px;border-radius:12px}
+    .grid{display:grid;grid-template-columns:repeat(var(--cols),var(--cell-size));grid-auto-rows:var(--cell-size);gap:2px}
+    .cell{width:var(--cell-size);height:var(--cell-size);border-radius:6px;background:#0f0f11;border:1px solid rgba(255,255,255,.03);cursor:crosshair;display:flex;align-items:center;justify-content:center}
+    .cell.floor{background:linear-gradient(180deg,#cdbb9a,#dcd2b7)}
+    .cell.wall{background:linear-gradient(180deg,#6b6b6b,#3b3b3b)}
+    .cell.water{background:linear-gradient(180deg,#6fc3ff,#0066cc)}
+    .cell.lava{background:linear-gradient(180deg,#ffb84d,#ff4d4d)}
+    .cell.door{background:linear-gradient(180deg,#8b5a2b,#5a3316)}
+    .cell.treasure{background:radial-gradient(circle at 35% 30%, #fff1a8 0%, #f2c100 30%, #b08400 60%)}
+
+    /* controls */
+    .controls{display:flex;gap:8px;margin-top:12px}
+    button.btn{background:#ffdca3;border:none;padding:8px 10px;border-radius:8px;cursor:pointer;font-weight:700}
+    button.ghost{background:transparent;border:1px solid #333;color:#ffdca3}
+
+    /* right column */
+    .right{display:flex;flex-direction:column;gap:16px}
+    .preview{width:360px}
+    .export-area{background:#0c0c0f;padding:12px;border-radius:8px;color:#c8c8c8;font-family:monospace;white-space:pre-wrap;max-height:240px;overflow:auto}
+
+    footer.note{font-size:12px;color:#9aa0a6;margin-top:8px}
+
+    @media (max-width:920px){body{flex-direction:column;align-items:stretch} .panel,.right{width:100%}}
+  </style>
+</head>
+<body>
+  <div class="panel">
+    <h1>Dungeon Tileset — Paleta</h1>
+    <p class="small">Clique em um tile para selecionar. Depois clique no grid para pintar. Segure e arraste para pintar múltiplas células.</p>
+
+    <div class="palette" id="palette">
+      <button class="tile-btn tile-floor selected" data-tile="floor">Chão</button>
+      <button class="tile-btn tile-wall" data-tile="wall">Parede</button>
+      <button class="tile-btn tile-water" data-tile="water">Água</button>
+      <button class="tile-btn tile-lava" data-tile="lava">Lava</button>
+      <button class="tile-btn tile-door" data-tile="door">Porta</button>
+      <button class="tile-btn tile-treasure" data-tile="treasure">Tesouro</button>
+    </div>
+
+    <div class="controls">
+      <button class="btn" id="fillBtn">Preencher (chão)</button>
+      <button class="ghost" id="clearBtn">Limpar</button>
+      <button class="ghost" id="undoBtn">Desfazer</button>
+    </div>
+
+    <footer class="note">Tileset simples em HTML/CSS/JS — exporte o JSON para usar em engines/frameworks.</footer>
+  </div>
+
+  <div class="right">
+    <div class="map-wrap">
+      <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:8px">
+        <strong style="color:#ffdca3">Mapa (16×12)</strong>
+        <div style="font-size:13px;color:#9aa0a6">Clique e arraste para pintar</div>
+      </div>
+      <div class="grid" id="grid"></div>
+    </div>
+
+    <div class="panel preview">
+      <h1>Export / Preview</h1>
+      <p class="small">Baixe o mapa como JSON ou copie para colar em seu projeto.</p>
+      <div style="display:flex;gap:8px;margin-bottom:8px">
+        <button class="btn" id="exportBtn">Exportar JSON</button>
+        <button class="ghost" id="copyBtn">Copiar</button>
+        <button class="ghost" id="downloadBtn">Baixar .json</button>
+      </div>
+      <div class="export-area" id="exportArea"></div>
+    </div>
+  </div>
+
+  <script>
+    const cols = 16, rows = 12;
+    const gridEl = document.getElementById('grid');
+    const palette = document.getElementById('palette');
+    const exportArea = document.getElementById('exportArea');
+
+    let selected = 'floor';
+    let isMouseDown = false;
+    let undoStack = [];
+
+    // initialize grid array
+    const map = Array.from({length: rows},()=>Array.from({length:cols},()=>'floor'));
+
+    function createGrid(){
+      gridEl.style.setProperty('--cols', cols);
+      gridEl.innerHTML = '';
+      for(let r=0;r<rows;r++){
+        for(let c=0;c<cols;c++){
+          const cell = document.createElement('div');
+          cell.className = 'cell '+map[r][c];
+          cell.dataset.r = r; cell.dataset.c = c;
+          cell.addEventListener('mousedown', onPaint);
+          cell.addEventListener('mouseenter', onEnter);
+          gridEl.appendChild(cell);
+        }
+      }
+    }
+
+    function onPaint(e){
+      isMouseDown = true;
+      pushUndo();
+      paintCell(e.currentTarget, selected);
+    }
+    function onEnter(e){ if(isMouseDown) paintCell(e.currentTarget, selected); }
+    window.addEventListener('mouseup',()=>isMouseDown=false);
+
+    function paintCell(el, tile){
+      const r = +el.dataset.r, c = +el.dataset.c;
+      map[r][c] = tile;
+      el.className = 'cell '+tile;
+    }
+
+    // palette events
+    palette.addEventListener('click', (ev)=>{
+      const btn = ev.target.closest('.tile-btn');
+      if(!btn) return;
+      palette.querySelectorAll('.tile-btn').forEach(b=>b.classList.remove('selected'));
+      btn.classList.add('selected');
+      selected = btn.dataset.tile;
+    });
+
+    // controls
+    document.getElementById('fillBtn').addEventListener('click',()=>{
+      pushUndo();
+      for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) map[r][c] = 'floor';
+      refreshGrid();
+    });
+    document.getElementById('clearBtn').addEventListener('click',()=>{
+      pushUndo();
+      for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) map[r][c] = 'floor';
+      refreshGrid();
+    });
+    document.getElementById('undoBtn').addEventListener('click',undo);
+
+    function refreshGrid(){
+      const cells = gridEl.querySelectorAll('.cell');
+      cells.forEach(cell=>{
+        const r = +cell.dataset.r, c = +cell.dataset.c;
+        cell.className = 'cell '+map[r][c];
+      })
+    }
+
+    function pushUndo(){
+      undoStack.push(JSON.parse(JSON.stringify(map)));
+      if(undoStack.length>20) undoStack.shift();
+    }
+    function undo(){
+      const prev = undoStack.pop();
+      if(!prev) return;
+      for(let r=0;r<rows;r++) for(let c=0;c<cols;c++) map[r][c] = prev[r][c];
+      refreshGrid();
+    }
+
+    // export
+    document.getElementById('exportBtn').addEventListener('click',()=>{
+      const payload = {cols,rows,map};
+      exportArea.textContent = JSON.stringify(payload,null,2);
+    });
+    document.getElementById('copyBtn').addEventListener('click',()=>{
+      navigator.clipboard.writeText(exportArea.textContent || JSON.stringify({cols,rows,map},null,2));
+      alert('Copiado para a área de transferência!');
+    });
+    document.getElementById('downloadBtn').addEventListener('click',()=>{
+      const data = exportArea.textContent || JSON.stringify({cols,rows,map},null,2);
+      const blob = new Blob([data],{type:'application/json'});
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = 'dungeon-map.json'; a.click(); URL.revokeObjectURL(url);
+    });
+
+    // init
+    createGrid();
+  </script>
+</body>
+</html>
